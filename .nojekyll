@@ -1,0 +1,4 @@
+New-Item -Path . -Name ".nojekyll" -ItemType "file"
+git add .nojekyll
+git commit -m "add .nojekyll for GitHub Pages"
+git push
