@@ -29,14 +29,140 @@ headerBag.addEventListener("click", () => {
   window.location.href = "./korzina.html";
 });
 
-let counter = document.querySelector(".header__counter").textContent;
-
+const headerCounterEl = document.querySelector(".header__counter");
 const inside = document.querySelector(".product-container");
 let currentElements = [];
 
 let checkedEl = "all";
 let minCurCost = 0;
 let maxCurCost = 10000000;
+
+function getItems() {
+  const raw = localStorage.getItem("items");
+  return raw ? JSON.parse(raw) : null;
+}
+
+function saveItems(items) {
+  localStorage.setItem("items", JSON.stringify(items));
+}
+
+function getCounter() {
+  const raw = localStorage.getItem("counter");
+  return raw ? JSON.parse(raw) : 0;
+}
+
+function saveCounter(cnt) {
+  localStorage.setItem("counter", JSON.stringify(cnt));
+}
+
+function updateHeaderCounter() {
+  headerCounterEl.textContent = getCounter();
+}
+
+function findCartItem(title) {
+  const items = getItems();
+  return items ? items.find((item) => item.name === title) : null;
+}
+
+function getItemQuantity(title) {
+  const item = findCartItem(title);
+  return item ? Number(item.quantity || 0) : 0;
+}
+
+function changeItemQuantity(title, delta) {
+  const items = getItems() || [];
+  let counterValue = getCounter();
+  let updatedQuantity = 0;
+
+  items.forEach((item) => {
+    if (item.name === title) {
+      const oldQuantity = Number(item.quantity || 0);
+      updatedQuantity = Math.max(0, oldQuantity + delta);
+      counterValue += updatedQuantity - oldQuantity;
+      item.quantity = updatedQuantity;
+    }
+  });
+
+  saveItems(items);
+  saveCounter(counterValue);
+  updateHeaderCounter();
+  return updatedQuantity;
+}
+
+function ensureStorage() {
+  if (!localStorage.getItem("items")) {
+    const items = [{}];
+    cards.forEach((card) => {
+      items.push({
+        name: card.title,
+        quantity: 0,
+        image: card.image,
+        title: card.title,
+        cost: card.cost,
+        kolvo: card.kolvo,
+      });
+    });
+    saveItems(items);
+  }
+
+  if (localStorage.getItem("counter") === null) {
+    saveCounter(0);
+  }
+
+  updateHeaderCounter();
+}
+
+function createProductCard(cardEl) {
+  const container = document.querySelector(".product-template").content;
+  const card = container.querySelector(".product-card").cloneNode(true);
+  const image = card.querySelector(".product-image");
+  image.src = cardEl.image;
+  image.alt = cardEl.type;
+  const title = card.querySelector(".product-title");
+  title.textContent = cardEl.title;
+  const text = card.querySelector(".product-text");
+  text.textContent = cardEl.description;
+  const cost = card.querySelector(".product-cost");
+  cost.textContent = cardEl.cost;
+  const kolvo = card.querySelector(".product-kolvo");
+  kolvo.textContent = cardEl.kolvo;
+  const addButton = card.querySelector(".product-button");
+  const qtyContainer = card.querySelector(".product-qty-container");
+  const qtyValue = card.querySelector(".product-qty-value");
+  const decrementButton = card.querySelector(".product-qty-decrement");
+  const incrementButton = card.querySelector(".product-qty-increment");
+
+  const updateCardState = () => {
+    const quantity = getItemQuantity(cardEl.title);
+    if (quantity > 0) {
+      addButton.style.display = "none";
+      qtyContainer.style.display = "flex";
+      qtyValue.textContent = quantity;
+    } else {
+      addButton.style.display = "inline-block";
+      qtyContainer.style.display = "none";
+      qtyValue.textContent = 0;
+    }
+  };
+
+  addButton.addEventListener("click", () => {
+    changeItemQuantity(cardEl.title, 1);
+    updateCardState();
+  });
+
+  incrementButton.addEventListener("click", () => {
+    changeItemQuantity(cardEl.title, 1);
+    updateCardState();
+  });
+
+  decrementButton.addEventListener("click", () => {
+    changeItemQuantity(cardEl.title, -1);
+    updateCardState();
+  });
+
+  updateCardState();
+  return card;
+}
 
 if (selectedProduct) {
   const form = document.querySelector(".radio-group");
@@ -52,7 +178,7 @@ const cards = [
     title: "Волшебные кексы",
     description: "Вкусные кексы с загадочной начинкой, подходят для сладкоежек",
     cost: 123,
-    kolvo: "Р 1шт.",
+    kolvo: "₽ 1шт.",
   },
   {
     image: "./images/konfeti.png",
@@ -60,7 +186,7 @@ const cards = [
     title: "Разноцветные конфеты",
     description: "Большая вкусовая палитра разнообразит ваш день",
     cost: 76,
-    kolvo: "Р/100гр.",
+    kolvo: "₽/100гр.",
   },
   {
     image: "./images/moti.jpg",
@@ -68,7 +194,7 @@ const cards = [
     title: "Моти",
     description: "Традиционный десерт, получивший популярность по всему миру",
     cost: 130,
-    kolvo: "Р 1шт.",
+    kolvo: "₽ 1шт.",
   },
   {
     image: "./images/cards/cherepushki.jpg",
@@ -76,7 +202,7 @@ const cards = [
     title: "Черепушки",
     description: "Никогда не угадаешь, какой вкус внутри",
     cost: 210,
-    kolvo: "Р/100гр.",
+    kolvo: "₽/100гр.",
   },
   {
     image: "./images/cards/drazhe__serdechki.jpg",
@@ -85,7 +211,7 @@ const cards = [
     description:
       "Драже 'Сердечко' — цельные орехи в оболочке — подарок для сердца и вдохновения.",
     cost: 80,
-    kolvo: "Р/100гр.",
+    kolvo: "₽/100гр.",
   },
   {
     image: "./images/cards/drazhe_s_oreshkami.jpg",
@@ -94,7 +220,7 @@ const cards = [
     description:
       "Главное зуб не сломать от такой сладости. Орехи, покрытые вкусной глазурью",
     cost: 230,
-    kolvo: "Р/100гр.",
+    kolvo: "₽/100гр.",
   },
   {
     image: "./images/cards/golubika.jpg",
@@ -102,7 +228,7 @@ const cards = [
     title: "Кекс 'Голубика'",
     description: "Крупная голубика вместе с шоколадным кремом внутри",
     cost: 300,
-    kolvo: "Р 1шт.",
+    kolvo: "₽ 1шт.",
   },
   {
     image: "./images/cards/keks__s_klubnikoy.jpeg",
@@ -110,7 +236,7 @@ const cards = [
     title: "Кекс с клубникой",
     description: "Свежая клубника вместе с ванильным кремом внутри",
     cost: 270,
-    kolvo: "Р 1шт.",
+    kolvo: "₽ 1шт.",
   },
   {
     image: "./images/cards/keks_enodzi.jpg",
@@ -119,7 +245,7 @@ const cards = [
     description:
       "Кекс 'Эмоджи' раскрашивает жизнь новыми красками и переживаниями.",
     cost: 250,
-    kolvo: "Р 1шт.",
+    kolvo: "₽ 1шт.",
   },
   {
     image: "./images/cards/konfeta-apelsinka.webp",
@@ -127,7 +253,7 @@ const cards = [
     title: "Конфета 'Апельсинка'",
     description: "Мы делили апельсин - много нас, а он - один!",
     cost: 410,
-    kolvo: "Р/100гр.",
+    kolvo: "₽/100гр.",
   },
   {
     image: "./images/cards/konfeti__mix.jpg",
@@ -135,7 +261,7 @@ const cards = [
     title: "Микс конфет",
     description: "Конфеты самых разных вкусов",
     cost: 130,
-    kolvo: "Р/100гр.",
+    kolvo: "₽/100гр.",
   },
   {
     image: "./images/cards/konfeti_kanyiak.jpg",
@@ -144,7 +270,7 @@ const cards = [
     description:
       "Изысканное варенье, сочные фрукты и ароматные цветы — приключение в каждом покусе.",
     cost: 150,
-    kolvo: "Р/100гр.",
+    kolvo: "₽/100гр.",
   },
   {
     image: "./images/cards/ledenci_busi.jpg",
@@ -153,7 +279,7 @@ const cards = [
     description:
       "Леденцы с бузиной — освежающее дыхание природы в каждом кусочке",
     cost: 500,
-    kolvo: "Р 1шт.",
+    kolvo: "₽ 1шт.",
   },
   {
     image: "./images/cards/marmelad__frukti.jpg",
@@ -161,7 +287,7 @@ const cards = [
     title: "Мармелад 'Фрукты'",
     description: "Мармелад самых разных вкусов - найдите для себя свой",
     cost: 70,
-    kolvo: "Р/100гр.",
+    kolvo: "₽/100гр.",
   },
   {
     image: "./images/cards/marmelad__heart.jpg",
@@ -170,7 +296,7 @@ const cards = [
     description:
       "Мармелад 'Heart' — нежнейший фруктовый десерт, который наполняет сердце любовью",
     cost: 200,
-    kolvo: "Р/100гр.",
+    kolvo: "₽/100гр.",
   },
   {
     image: "./images/cards/marmelad__klubnika.jpg",
@@ -178,7 +304,7 @@ const cards = [
     title: "Мармелад 'Клубника'",
     description: "Самые клубничные мармеладки в мире",
     cost: 305,
-    kolvo: "Р/100гр.",
+    kolvo: "₽/100гр.",
   },
   {
     image: "./images/cards/moti__fruktovie.jpg",
@@ -186,7 +312,7 @@ const cards = [
     title: "Моти 'Фруктовые'",
     description: "Традиционный десерт вместе с фруктовой начинкой",
     cost: 210,
-    kolvo: "Р 1шт.",
+    kolvo: "₽ 1шт.",
   },
 
   {
@@ -195,7 +321,7 @@ const cards = [
     title: "Карамельный моти",
     description: "Традиционный десерт вместе с карамельной начинкой",
     cost: 300,
-    kolvo: "Р 1шт.",
+    kolvo: "₽ 1шт.",
   },
   {
     image: "./images/cards/moti__sushi.jpg",
@@ -203,7 +329,7 @@ const cards = [
     title: "Моти 'Суши'",
     description: "Традиционный десерт в мармеладной оболочке в виде рыбки",
     cost: 150,
-    kolvo: "Р 1шт.",
+    kolvo: "₽ 1шт.",
   },
   {
     image: "./images/cards/pechenie__leopard.jpg",
@@ -211,7 +337,7 @@ const cards = [
     title: "Печенье 'Леопард'",
     description: "Как раз к чаю",
     cost: 50,
-    kolvo: "Р 1шт.",
+    kolvo: "₽ 1шт.",
   },
   {
     image: "./images/cards/pechenie__mishki.jpg",
@@ -219,7 +345,7 @@ const cards = [
     title: "Печенье 'Мишки'",
     description: "Подари настроение родным вместе с печеньем 'Мишки'",
     cost: 60,
-    kolvo: "Р 1шт.",
+    kolvo: "₽ 1шт.",
   },
   {
     image: "./images/cards/ponchiki__zhivotnie.jpg",
@@ -227,7 +353,7 @@ const cards = [
     title: "Пончики-животные",
     description: "Каждый пончик содержит в себе разный джем",
     cost: 110,
-    kolvo: "Р 1шт.",
+    kolvo: "₽ 1шт.",
   },
   {
     image: "./images/cards/tortik.jpg",
@@ -235,68 +361,18 @@ const cards = [
     title: "Тортик",
     description: "Тортики самых рахных вкусов только здесь",
     cost: 300,
-    kolvo: "Р 1шт.",
+    kolvo: "₽ 1шт.",
   },
 ];
 
 // localStorage.removeItem("items");
 // localStorage.removeItem("counter");
 
-if (!localStorage.getItem("items")) {
-  localStorage.setItem("items", JSON.stringify([{}]));
+ensureStorage();
 
-  cards.forEach((card) => {
-    let items = JSON.parse(localStorage.getItem("items"));
-    console.log(items);
-    items.push({
-      name: card.title,
-      quantity: 0,
-      image: card.image,
-      title: card.title,
-      cost: card.cost,
-      kolvo: card.kolvo,
-    });
-    localStorage.setItem("items", JSON.stringify(items));
-    console.log(card.title, card.cost);
-  });
-}
-
-cards.forEach((cardEl, i) => {
-  if (cardEl.type === checkedEl || "all" === checkedEl) {
-    const container = document.querySelector(".product-template").content;
-    const card = container.querySelector(".product-card").cloneNode(true);
-    const image = card.querySelector(".product-image");
-    image.src = cardEl.image;
-    image.alt = cardEl.type;
-    const title = card.querySelector(".product-title");
-    title.textContent = cardEl.title;
-    const text = card.querySelector(".product-text");
-    text.textContent = cardEl.description;
-    const cost = card.querySelector(".product-cost");
-    cost.textContent = cardEl.cost;
-    const kolvo = card.querySelector(".product-kolvo");
-    kolvo.textContent = cardEl.kolvo;
-    const button = card.querySelector(".product-button");
-    button.addEventListener("click", () => {
-      if (localStorage.getItem("items")) {
-        let items = JSON.parse(localStorage.getItem("items"));
-        let cnt = JSON.parse(localStorage.getItem("counter"));
-        items.forEach((item) => {
-          if (title.textContent == item.name) {
-            item.quantity = item.quantity + 1;
-            cnt = cnt + 1;
-            document.querySelector(".header__counter").textContent = cnt;
-            console.log(document.querySelector(".header__counter").textContent);
-            console.log(cnt);
-          }
-        });
-        localStorage.setItem("items", JSON.stringify(items));
-        localStorage.setItem("counter", JSON.stringify(cnt)); // Сохраняем информацию о покупке в localStorage
-      }
-    });
-
-    console.log(card);
-
+cards.forEach((cardEl) => {
+  if (cardEl.type === checkedEl || checkedEl === "all") {
+    const card = createProductCard(cardEl);
     inside.append(card);
     currentElements.push(card);
   }
@@ -304,9 +380,7 @@ cards.forEach((cardEl, i) => {
 
 const render = (id) => {
   const elements = inside.querySelectorAll(".product-card");
-  for (let i = 0; i < elements.length; i++) {
-    elements[i].parentNode.removeChild(elements[i]); // удаление объекта
-  }
+  elements.forEach((element) => element.remove());
   currentElements.length = 0;
 
   cards.forEach((cardEl) => {
@@ -315,46 +389,13 @@ const render = (id) => {
       cardEl.cost >= minCurCost &&
       cardEl.cost <= maxCurCost
     ) {
-      console.log(cardEl.cost);
-      const container = document.querySelector(".product-template").content;
-      const card = container.querySelector(".product-card").cloneNode(true);
-      const image = card.querySelector(".product-image");
-      image.src = cardEl.image;
-      image.alt = cardEl.type;
-      const title = card.querySelector(".product-title");
-      title.textContent = cardEl.title;
-      const text = card.querySelector(".product-text");
-      text.textContent = cardEl.description;
-      const cost = card.querySelector(".product-cost");
-      cost.textContent = cardEl.cost;
-      const kolvo = card.querySelector(".product-kolvo");
-      kolvo.textContent = cardEl.kolvo;
-      const button = card.querySelector(".product-button");
-      button.addEventListener("click", () => {
-        if (localStorage.getItem("items")) {
-          let items = JSON.parse(localStorage.getItem("items"));
-          let cnt = JSON.parse(localStorage.getItem("counter"));
-          items.forEach((item) => {
-            if (title.textContent == item.name) {
-              item.quantity = item.quantity + 1;
-              cnt = cnt + 1;
-              document.querySelector(".header__counter").textContent = cnt;
-              console.log(counter);
-            }
-          });
-          localStorage.setItem("items", JSON.stringify(items));
-          localStorage.setItem("counter", JSON.stringify(cnt));
-        }
-      });
-
-      console.log(card);
-
+      const card = createProductCard(cardEl);
       inside.append(card);
-
-      checkedEl = id;
       currentElements.push(card);
     }
   });
+
+  checkedEl = id;
 };
 
 console.log(selectedProduct);
@@ -372,24 +413,15 @@ const maxPriceInput = document.querySelector("#max-price");
 
 minPriceInput.addEventListener("keyup", () => {
   const elements = inside.querySelectorAll(".product-card");
-  for (let i = 0; i < elements.length; i++) {
-    elements[i].parentNode.removeChild(elements[i]); // удаление объекта
-  }
+  elements.forEach((element) => element.remove());
   currentElements.length = 0;
 
   minCurCost = parseInt(minPriceInput.value);
-
   if (minPriceInput.value === "") {
     minCurCost = 0;
   }
 
   cards.forEach((cardEl) => {
-    console.log(
-      (cardEl.type == checkedEl || checkedEl == "all") &&
-        cardEl.cost >= minCurCost &&
-        cardEl.cost <= maxCurCost
-    );
-
     if (
       ((cardEl.type == checkedEl || checkedEl == "all") &&
         cardEl.cost >= minCurCost &&
@@ -398,84 +430,24 @@ minPriceInput.addEventListener("keyup", () => {
         maxPriceInput.value == "" &&
         checkedEl == cardEl.type)
     ) {
-      console.log(minCurCost, cardEl);
-      const container = document.querySelector(".product-template").content;
-      const card = container.querySelector(".product-card").cloneNode(true);
-      const image = card.querySelector(".product-image");
-      image.src = cardEl.image;
-      image.alt = cardEl.type;
-      const title = card.querySelector(".product-title");
-      title.textContent = cardEl.title;
-      const text = card.querySelector(".product-text");
-      text.textContent = cardEl.description;
-      const cost = card.querySelector(".product-cost");
-      cost.textContent = cardEl.cost;
-      const kolvo = card.querySelector(".product-kolvo");
-      kolvo.textContent = cardEl.kolvo;
-      const button = card.querySelector(".product-button");
-      button.addEventListener("click", () => {
-        if (localStorage.getItem("items")) {
-          let items = JSON.parse(localStorage.getItem("items"));
-          let cnt = JSON.parse(localStorage.getItem("counter"));
-          items.forEach((item) => {
-            if (title.textContent == item.name) {
-              item.quantity = item.quantity + 1;
-              cnt = cnt + 1;
-              document.querySelector(".header__counter").textContent = cnt;
-              console.log(counter);
-            }
-          });
-          localStorage.setItem("items", JSON.stringify(items));
-          localStorage.setItem("counter", JSON.stringify(cnt)); // Сохраняем информацию о покупке в localStorage
-        }
-      });
-
-      console.log(card);
-
+      const card = createProductCard(cardEl);
       inside.append(card);
       currentElements.push(card);
     }
-
-    minCurCost = minPriceInput.value;
-
-    if (!minPriceInput.value) {
-      minCurCost = 0;
-    }
   });
-
-  //   let cena = minPriceInput.value;
-  //   console.log(cena)
-  //   const clonedArray = currentElements.slice();
-  //   for (let i = 0; i < currentElements.length; i++) {
-  //     clonedArray[i].parentNode.removeChild(clonedArray[i]); // удаление объекта
-  //   }
-  //   currentElements.forEach((card) => {
-  //     const cost = card.querySelector(".product-cost");
-  //     // console.log(parseInt(cena) <= parseInt(cost.textContent) )
-  //     // console.log(cena, cost.textContent )
-  //     // console.log(cena)
-  //     if (parseInt(cena) <= parseInt(cost.textContent)) {
-  //       inside.append(card);
-  //     }
-  //   });
 });
 
 maxPriceInput.addEventListener("keyup", () => {
   const elements = inside.querySelectorAll(".product-card");
-  for (let i = 0; i < elements.length; i++) {
-    elements[i].parentNode.removeChild(elements[i]); // удаление объекта
-  }
+  elements.forEach((element) => element.remove());
   currentElements.length = 0;
 
   maxCurCost = parseInt(maxPriceInput.value);
-
   if (maxPriceInput.value == "") {
     maxCurCost = 9999999;
   }
 
   cards.forEach((cardEl) => {
-    console.log(checkedEl);
-    console.log(maxCurCost);
     if (
       ((cardEl.type == checkedEl || checkedEl == "all") &&
         cardEl.cost <= maxCurCost &&
@@ -484,48 +456,9 @@ maxPriceInput.addEventListener("keyup", () => {
         minPriceInput.value == "" &&
         checkedEl == cardEl.type)
     ) {
-      const container = document.querySelector(".product-template").content;
-      const card = container.querySelector(".product-card").cloneNode(true);
-      const image = card.querySelector(".product-image");
-      image.src = cardEl.image;
-      image.alt = cardEl.type;
-      const title = card.querySelector(".product-title");
-      title.textContent = cardEl.title;
-      const text = card.querySelector(".product-text");
-      text.textContent = cardEl.description;
-      const cost = card.querySelector(".product-cost");
-      cost.textContent = cardEl.cost;
-      const kolvo = card.querySelector(".product-kolvo");
-      kolvo.textContent = cardEl.kolvo;
-      const button = card.querySelector(".product-button");
-      button.addEventListener("click", () => {
-        if (localStorage.getItem("items")) {
-          let items = JSON.parse(localStorage.getItem("items"));
-          let cnt = JSON.parse(localStorage.getItem("counter"));
-          items.forEach((item) => {
-            if (title.textContent == item.name) {
-              item.quantity = item.quantity + 1;
-              cnt = cnt + 1;
-              document.querySelector(".header__counter").textContent = cnt;
-              console.log(counter);
-            }
-          });
-          localStorage.setItem("items", JSON.stringify(items));
-          localStorage.setItem("counter", JSON.stringify(cnt)); // Сохраняем информацию о покупке в localStorage
-        }
-      });
-
-      console.log(card);
-
+      const card = createProductCard(cardEl);
       inside.append(card);
-
       currentElements.push(card);
-    }
-
-    maxCurCost = maxPriceInput.value;
-    console.log(maxCurCost);
-    if (maxPriceInput.value == "") {
-      maxCurCost = 9999999;
     }
   });
 });

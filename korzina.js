@@ -20,95 +20,139 @@ document.querySelector(".header__counter").textContent = JSON.parse(
 }
 
 const inside = document.querySelector(".purchase__container");
-document.querySelector(".purchase__kolvo").textContent = 0;
+const purchaseTotalEl = document.querySelector(".purchase__kolvo");
 const deleteCard = document.querySelector(".purchase__delete-card");
-const purchaseButton = document.querySelector(".purchase__button")
+const purchaseButton = document.querySelector(".purchase__button");
 
-const func = () => {
+function getCartItems() {
+  const items = localStorage.getItem("items");
+  return items ? JSON.parse(items) : null;
+}
+
+function saveCartItems(items) {
+  localStorage.setItem("items", JSON.stringify(items));
+}
+
+function getCounter() {
+  const counter = localStorage.getItem("counter");
+  return counter ? JSON.parse(counter) : 0;
+}
+
+function saveCounter(value) {
+  localStorage.setItem("counter", JSON.stringify(value));
+  document.querySelector(".header__counter").textContent = value;
+}
+
+function updatePurchaseTotal(addValue) {
+  const current = parseInt(purchaseTotalEl.textContent) || 0;
+  purchaseTotalEl.textContent = current + addValue;
+}
+
+function renderCartCards() {
   const elements = inside.querySelectorAll(".purchase__card");
-  for (let i = 0; i < elements.length; i++) {
-    elements[i].parentNode.removeChild(elements[i]); // удаление объекта
-  }
+  elements.forEach((element) => element.remove());
+  purchaseTotalEl.textContent = 0;
 
-  if (localStorage.getItem("items")) {
-    let items = JSON.parse(localStorage.getItem("items"));
-    let cnt = JSON.parse(localStorage.getItem("counter"));
-    console.log(1);
-    items.forEach((cardEl) => {
-      if (cardEl.quantity != 0 && Object.entries(cardEl).length != 0) {
-        console.log(cardEl);
-        const container = document.querySelector(".purchase__template").content;
-        const card = container.querySelector(".purchase__card").cloneNode(true);
-        const image = card.querySelector(".purchase__image");
-        image.src = cardEl.image;
-        const title = card.querySelector(".purchase__name");
-        title.textContent = cardEl.title;
-        const cost = card.querySelector(".purchase__cost");
-        cost.textContent = cardEl.cost;
-        const kolvo = card.querySelector(".purchase__count");
-        let kolichestvo = card.querySelector(".purchase__count");
-        console.log(kolvo, kolichestvo)
-        if (cardEl.kolvo === "Р/100гр.") {
-          kolichestvo.textContent = "" + (cardEl.quantity * 100) + 'гр.';
-        }
-        else{
-          kolichestvo.textContent = "" + cardEl.quantity + 'шт ';
-        }
-        const total = card.querySelector(".purchase__total");
-        total.textContent =
-          parseInt(cardEl.quantity) * parseInt(cost.textContent);
-        document.querySelector(".purchase__kolvo").textContent =
-          parseInt(total.textContent) +
-          parseInt(document.querySelector(".purchase__kolvo").textContent);
-        const deleteA = card.querySelector(".purchase__delete");
+  const items = getCartItems();
+  if (!items) return;
 
-        deleteA.addEventListener("click", () => {
-          card.parentNode.removeChild(card);
-          let cnt = JSON.parse(localStorage.getItem("counter"));
-          const items = JSON.parse(localStorage.getItem("items"));
-          items.forEach((item) => {
-            if (item.title == title.textContent) {
-              item.quantity = 0;
-              console.log(item.quantity);
-              console.log(item);
-              cnt = cnt - parseInt(cardEl.quantity);
-              card.querySelector(".purchase__total").textContent =
-                parseInt(card.querySelector(".purchase__total").textContent) -
-                parseInt(item.cost);
-                console.log(cardEl.quantity)
-              document.querySelector(".purchase__kolvo").textContent =
-                parseInt(
-                  document.querySelector(".purchase__kolvo").textContent
-                ) -
-                parseInt(cost.textContent) *  parseInt(cardEl.quantity)
+  items.forEach((cardEl) => {
+    if (cardEl.quantity != 0 && Object.entries(cardEl).length != 0) {
+      const container = document.querySelector(".purchase__template").content;
+      const card = container.querySelector(".purchase__card").cloneNode(true);
+      const image = card.querySelector(".purchase__image");
+      image.src = cardEl.image;
+      const title = card.querySelector(".purchase__name");
+      title.textContent = cardEl.title;
+      const cost = card.querySelector(".purchase__cost");
+      cost.textContent = cardEl.cost;
+      const countEl = card.querySelector(".purchase__count");
+      const decrement = card.querySelector(".purchase__qty-decrement");
+      const increment = card.querySelector(".purchase__qty-increment");
+      const total = card.querySelector(".purchase__total");
+
+      const updateCardValues = (quantity) => {
+        if (cardEl.kolvo === "₽/100гр.") {
+          countEl.textContent = `${quantity * 100}гр.`;
+        } else {
+          countEl.textContent = `${quantity}шт `;
+        }
+        total.textContent = quantity * parseInt(cost.textContent);
+      };
+
+      const updateStorage = (delta) => {
+        const items = getCartItems();
+        if (!items) return;
+
+        let counter = getCounter();
+        items.forEach((item) => {
+          if (item.title === title.textContent) {
+            const oldQuantity = Number(item.quantity || 0);
+            const newQuantity = Math.max(0, oldQuantity + delta);
+            const diff = newQuantity - oldQuantity;
+            item.quantity = newQuantity;
+            counter += diff;
+            saveCounter(counter);
+            if (newQuantity === 0) {
+              card.remove();
             }
-          });
-          localStorage.setItem("items", JSON.stringify(items));
-          document.querySelector(".header__counter").textContent = cnt;
-          localStorage.setItem("counter", JSON.stringify(cnt));
+            updateCardValues(newQuantity);
+            saveCartItems(items);
+            updatePurchaseTotal(diff * parseInt(cost.textContent));
+          }
+        });
+      };
+
+      updateCardValues(cardEl.quantity);
+      total.textContent = cardEl.quantity * parseInt(cost.textContent);
+      updatePurchaseTotal(parseInt(total.textContent));
+
+      decrement.addEventListener("click", () => updateStorage(-1));
+      increment.addEventListener("click", () => updateStorage(1));
+
+      const deleteA = card.querySelector(".purchase__delete");
+      deleteA.addEventListener("click", () => {
+        const items = getCartItems();
+        if (!items) return;
+
+        let counter = getCounter();
+        items.forEach((item) => {
+          if (item.title == title.textContent) {
+            counter -= Number(item.quantity || 0);
+            updatePurchaseTotal(
+              -Number(item.quantity || 0) * parseInt(cost.textContent),
+            );
+            item.quantity = 0;
+          }
         });
 
-        inside.append(card);
-      }
-    });
-  }
-};
+        card.remove();
+        saveCartItems(items);
+        saveCounter(counter);
+      });
 
-func();
+      inside.append(card);
+    }
+  });
+}
+
+renderCartCards();
 
 deleteCard.addEventListener("click", () => {
   localStorage.removeItem("items");
   localStorage.removeItem("counter");
   document.querySelector(".header__counter").textContent = 0;
-  document.querySelector(".purchase__kolvo").textContent = 0;
-  func();
+  purchaseTotalEl.textContent = 0;
+  renderCartCards();
 });
 
 purchaseButton.addEventListener("click", () => {
-  alert("Вы приобрели товары на сумму " + document.querySelector(".purchase__kolvo").textContent + " рублей")
+  alert(
+    "Вы приобрели товары на сумму " + purchaseTotalEl.textContent + " рублей",
+  );
   localStorage.removeItem("items");
   localStorage.removeItem("counter");
   document.querySelector(".header__counter").textContent = 0;
-  document.querySelector(".purchase__kolvo").textContent = 0;
-  func();
-})
+  purchaseTotalEl.textContent = 0;
+  renderCartCards();
+});
